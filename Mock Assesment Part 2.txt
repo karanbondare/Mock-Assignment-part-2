@@ -1,0 +1,83 @@
+-- Q1: Payment before order date
+SELECT 
+    o.order_id, o.customer_id, o.order_date, 
+    p.payment_date, p.payment_amount
+FROM orders o
+JOIN payments p ON o.order_id = p.order_id
+WHERE p.payment_date < o.order_date;
+
+-- Q2: Same total_amount across customers
+SELECT 
+    o1.order_id, o1.customer_id, o2.order_id AS other_order, o2.customer_id AS other_customer, o1.total_amount
+FROM orders o1
+JOIN orders o2 
+    ON o1.total_amount = o2.total_amount 
+   AND o1.customer_id <> o2.customer_id;
+
+-- Q3: Customer name, order, and payment info (include NULL)
+SELECT 
+    c.customer_name, o.order_date, o.total_amount, p.payment_amount
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+LEFT JOIN payments p ON o.order_id = p.order_id;
+
+-- Q4: Customers with payments but cancelled orders
+SELECT 
+    c.customer_name, o.order_id, o.status, p.payment_amount
+FROM orders o
+JOIN payments p ON o.order_id = p.order_id
+JOIN customers c ON o.customer_id = c.customer_id
+WHERE o.status = 'Cancelled';
+
+-- Q5: Customers who spent more than average
+SELECT 
+    c.customer_name, SUM(o.total_amount) AS total_spent
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+WHERE o.status = 'Delivered'
+GROUP BY c.customer_name
+HAVING SUM(o.total_amount) > (
+    SELECT AVG(total_amount) FROM orders WHERE status = 'Delivered'
+);
+
+-- Q6: Customers who spent more than Riya Sharma
+SELECT 
+    c.customer_name, SUM(o.total_amount) AS total_spent
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+WHERE o.status = 'Delivered'
+GROUP BY c.customer_name
+HAVING SUM(o.total_amount) > (
+    SELECT SUM(o2.total_amount)
+    FROM customers c2
+    JOIN orders o2 ON c2.customer_id = o2.customer_id
+    WHERE c2.customer_name = 'Riya Sharma'
+);
+
+-- Q7: Difference between current and previous order
+SELECT 
+    customer_id, order_id, order_date, total_amount,
+    total_amount - LAG(total_amount) OVER (PARTITION BY customer_id ORDER BY order_date) AS diff_from_previous
+FROM orders;
+
+-- Q8: Next order date for each customer
+SELECT 
+    customer_id, order_id, order_date,
+    LEAD(order_date) OVER (PARTITION BY customer_id ORDER BY order_date) AS next_order_date
+FROM orders;
+
+-- Q9: Rank customers within city by total amount
+SELECT 
+    c.city, c.customer_name, SUM(o.total_amount) AS total_spent,
+    RANK() OVER (PARTITION BY c.city ORDER BY SUM(o.total_amount) DESC) AS city_rank
+FROM customers c
+JOIN orders o ON c.customer_id = o.customer_id
+WHERE o.status = 'Delivered'
+GROUP BY c.city, c.customer_name;
+
+-- Q10: Biggest drop between consecutive orders per customer
+SELECT 
+    customer_id,
+    MIN(total_amount - LAG(total_amount) OVER (PARTITION BY customer_id ORDER BY order_date)) AS biggest_drop
+FROM orders
+GROUP BY customer_id;
